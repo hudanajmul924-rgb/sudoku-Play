@@ -1,5 +1,4 @@
-
-name: Sudoku Play Android Build
+name: Sudoku Play APK Build
 
 on:
   workflow_dispatch:
@@ -15,39 +14,47 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check project files
+      - name: Extract Sudoku ZIP
         run: |
-          echo "Checking repository files..."
-          ls -la
-          find . -maxdepth 4 \( -name gradlew -o -name settings.gradle.kts -o -name build.gradle.kts \) -print
-
-      - name: Locate Gradle Wrapper
-        run: |
-          GRADLEW=$(find . -type f -name gradlew | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: gradlew not found in repository."
+          mkdir -p extracted
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP file found"
             exit 1
           fi
-          echo "GRADLEW_PATH=$GRADLEW" >> "$GITHUB_ENV"
+          unzip -q "$ZIP_FILE" -d extracted
+          echo "ZIP extracted successfully"
+          find extracted -maxdepth 4 -type f | head -100
+
+      - name: Find Gradle Wrapper
+        run: |
+          GRADLEW=$(find extracted -type f -name gradlew | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "ERROR: gradlew not found inside ZIP"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           chmod +x "$GRADLEW"
 
-      - name: Set up JDK
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Build APK
+      - name: Build Sudoku APK
         run: |
-          cd "$(dirname "$GRADLEW_PATH")"
+          cd "$PROJECT_DIR"
           ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Sudoku-Play-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 14
